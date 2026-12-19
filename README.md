@@ -6,6 +6,7 @@ Academic projects from my **MSc in Data Science & Artificial Intelligence** at t
 
 | Course | Project | What it covers | Tech |
 |---|---|---|---|
+| Data Analysis | [Boston Housing Analysis](data-analysis-boston-housing/) | EDA with outlier capping, PCA, K-Means clustering of neighbourhoods and multiple linear regression with robust standard errors to explain house prices | R |
 | Artificial Intelligence and Machine Learning | [Carcinoma Classification](ai-machine-learning/) | Three-class classification of histopathological images with only 62 labelled samples; ResNet18 from scratch and comparison of 7 pooling functions; Grad-CAM | PyTorch, Albumentations |
 | Optimization Techniques for Data Science and Cybersecurity | [Numerical Optimization](optimization-techniques/project-1-numerical-optimization/) | Gradient descent, Newton, BFGS, LASSO with ISTA/FISTA, regularized logistic regression | NumPy |
 | Optimization Techniques for Data Science and Cybersecurity | [Optimization for Machine Learning](optimization-techniques/project-2-optimization-for-ml/) | Neural network with backpropagation and SGD, Momentum, Nesterov, RMSProp, Adam; logistic regression vs. SVM vs. neural network for network traffic classification | NumPy |
@@ -23,11 +24,16 @@ Projects from the other courses of the programme will be added as they are compl
 
 ## Tech stack
 
-Python · PyTorch · NumPy · MATLAB / Simulink / Stateflow · SQL · Apache Spark · Docker · Neo4j
+Python · R · PyTorch · NumPy · MATLAB / Simulink / Stateflow · SQL · Apache Spark · Docker · Neo4j
 
 ## Repository structure
 
 ```text
+├── data-analysis-boston-housing/
+│   ├── README.md
+│   ├── boston_housing_report.Rmd
+│   ├── report.pdf
+│   └── images/
 ├── ai-machine-learning/
 │   ├── README.md
 │   ├── requirements.txt

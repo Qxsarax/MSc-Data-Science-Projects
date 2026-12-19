@@ -1,0 +1,687 @@
+---
+title: "Report Statistico - Boston Housing Dataset"
+author: "Sara Greco"
+date: "23/01/2026"
+output:
+  word_document:
+    toc: true
+    toc_depth: 3
+---
+
+## INTRODUZIONE
+
+Il presente report analizza il Boston Housing Dataset, un insieme di dati che raccoglie informazioni sulle caratteristiche strutturali, ambientali e socio-economiche delle abitazioni, nonché sul prezzo medio degli immobili in diverse aree della città di Boston. L’obiettivo principale dell’analisi è individuare i fattori che influenzano il valore delle case e sviluppare un modello predittivo affidabile in grado di stimarne il prezzo.
+
+Il dataset è stato originariamente introdotto da Harrison e Rubinfeld (1978) ed è stato successivamente utilizzato da Belsley, Kuh e Welsch (1980) nel contesto dello studio dei modelli di regressione. Per il presente lavoro, i dati sono stati reperiti dalla piattaforma Kaggle (*link: https://www.kaggle.com/datasets/mdraselsarker/boston-housing-dataset?resource=download*).
+
+L’analisi si articola in diverse fasi. In primo luogo, viene condotta un’esplorazione preliminare dei dati (Exploratory Data Analysis, EDA) al fine di comprendere la distribuzione delle variabili e le relazioni esistenti. Successivamente, si applica un’analisi delle componenti principali (PCA) per ridurre la dimensionalità del dataset, seguita da un’analisi dei cluster volta a individuare gruppi omogenei di aree urbane. Infine, viene implementato un modello di regressione lineare multipla per stimare il prezzo degli immobili e valutarne le performance predittive.
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+	echo = TRUE,
+	message = FALSE,
+	warning = FALSE
+)
+```
+
+Librerie utilizzate:
+
+```{r}
+library(ggplot2)
+library(corrplot)
+library(dplyr)
+library(cluster)
+library(factoextra) 
+library(car)
+library(reshape2)
+library(sandwich)
+library(lmtest)
+```
+
+## ANALISI ESPLORATIVA (EDA)
+
+L’analisi ha inizio con una Exploratory Data Analysis (EDA), finalizzata a una prima esplorazione dei dati. In questa fase preliminare è stata innanzitutto esaminata la struttura del dataset, verificando la tipologia delle variabili.
+
+```{r}
+# Place Boston.csv in the same folder as this .Rmd file
+df = read.csv("Boston.csv")
+
+dim(df)
+names(df)
+```
+Il dataset è composto da 506 osservazioni e 14 variabili, di cui una è la variabile *target*, rappresentata da Price che indica il prezzo medio delle abitazioni occupate dai proprietari, espresso in migliaia di dollari. Le altre variabili sono:
+
+- CRIM: tasso di criminalità pro capite nella zona;
+
+- ZN: percentuale di terreno residenziale destinato a lotti di grandi dimensioni;
+
+- INDUS: quota di territorio occupata da attività industriali non commerciali;
+
+- CHAS: indica la presenza o meno del confine con il fiume Charles (1 se presente, 0 altrimenti);
+
+- NOX: concentrazione di ossidi di azoto nell’aria;
+
+- RM: numero medio di stanze per abitazione;
+
+- AGE: percentuale di abitazioni costruite prima del 1940;
+
+- DIS: distanza media ponderata dai principali centri di lavoro;
+
+- RAD: grado di accessibilità alle autostrade radiali, ovvero alle principali strade che collegano le zone periferiche al centro;
+
+- TAX: aliquota dell’imposta sugli immobili per ogni 10.000 dollari di valore;
+
+- PTRATIO: rapporto alunni/insegnanti nelle scuole;
+
+- B: indice sociodemografico che dipende dalla proporzione di popolazione afroamericana presente nella zona;
+
+- LSTAT: percentuale di popolazione appartenente a fasce sociali più svantaggiate;
+
+```{r}
+sapply(df, class)
+```
+Il dataset è composto da 11 variabili numeriche continue e 3 variabili discrete (TAX, RAD), di cui una dicotomica (CHAS).
+
+```{r}
+colSums((is.na(df))) #verifico se ci sono valori nulli
+sum(duplicated((df))) #verifico se ci sono valori duplicati
+```
+Contestualmente, è stata verificata la presenza di valori mancanti o osservazioni duplicate, che non sono risultati presenti nel dataset.
+
+Successivamente, attraverso il calcolo delle principali statistiche descrittive, ottenute mediante la funzione *summary()*, è stato possibile analizzare le caratteristiche principali del dataset.
+
+```{r}
+summary(df)
+```
+Dall’analisi descrittiva emerge che la variabile CHAS presenta una distribuzione fortemente sbilanciata: la maggior parte delle osservazioni corrisponde ad abitazioni che non confinano con il fiume (0), mentre solo una piccola parte ha valore 1. Prima della visualizzazione, la variabile è stata trasformata in un fattore dicotomico con due livelli espliciti:
+
+- “No” per le abitazioni non confinanti;
+
+- “Si” per quelle che si affacciano sul fiume.
+
+```{r}
+df$CHAS <- factor(df$CHAS, levels = c(0,1), labels = c("No", "Si"))
+
+ggplot(df, aes(x=CHAS)) +
+  geom_bar(fill = "skyblue", color = "black") +
+  labs(title = "Distribuzione della variabile CHAS",
+       x = "Confina con il fiume Charles",
+       y = "Numero di abitazioni") +
+  theme_minimal()
+```
+
+Il grafico a barre conferma la distribuzione sbilanciata, in cui la maggioranza delle abitazioni appartiene alla categoria “No”, mentre solo una piccola quota si affaccia sul fiume.
+
+
+```{r}
+par(mfrow = c(1, 4))
+boxplot(df$CRIM, main='CRIM',col='Sky Blue')
+boxplot(df$ZN, main='ZN',col='Sky Blue')
+boxplot(df$RM, main='RM',col='Sky Blue')
+boxplot(df$B, main='B',col='Sky Blue')
+```
+
+L’analisi grafica mediane boxplot evidenzia caratteristiche distintive anche nelle altre principali variabili.
+La variabile CRIM presenta una distribuzione fortemente asimmetrica a destra, con una mediana bassa (0.25) e numerosi valori estremi (outlier) che arrivano quasi fino ad 89. Ciò indica che, pur essendoci molte zone con un basso tasso di criminalità, esistono alcune aree con valori eccezionalmente elevati.
+
+La variabile ZN mostra invece una concentrazione la maggior parte dei valori su 0 (nel summary sia la mediana che il primo quartile sono uguali a 0), con pochi casi isolati di valori elevati, rappresentati come outlier nel boxplot. Ciò suggerisce che la gran parte delle abitazioni non si trova in zone con ampie aree residenziali.
+
+Per quanto riguarda RM, la distribuzione risulta più simmetrica e compatta, con mediana e media intorno a 6.2 e pochi outlier. La concentrazione dei dati attorno a un valore centrale indica una relativa omogeneità nella dimensione degli alloggi.
+
+Infine, la variabile B presenta valori medi elevati (~356) ma con ampia variabilità, come evidenziato da numerosi outlier verso il basso.
+
+```{r}
+par(mfrow = c(2, 4), mar = c(4,4,2,1))
+
+hist(df$INDUS, main = "INDUS", col = "lightblue", breaks = 20, border = "black")
+hist(df$TAX, main = "TAX", col = "lightgreen", breaks = 20, border = "black")
+hist(df$PTRATIO, main = "PTRATIO", col = "pink",breaks = 20, border = "black")
+hist(df$NOX, main = "NOX", col = "lightyellow", breaks = 20, border = "black")
+hist(df$AGE, main = "AGE", col = "lightgray", breaks = 20, border = "black")
+hist(df$DIS, main = "DIS", col = "orange",breaks = 20, border = "black")
+hist(df$RAD, main = "RAD", col = "lightcoral",breaks = 20, border = "black")
+hist(df$LSTAT, main = "LSTAT", col = "lightcyan", breaks = 20, border = "black")
+```
+
+
+Successivamente ho esaminato la distribuzione delle altre variabili del dataset tramite istogrammi. I risultati evidenziano i seguenti aspetti:
+
+- INDUS: mostra una distribuzione con valori prevalentemente bassi e un picco intorno a 18- 20, suggerendo la presenza di alcune zone fortemente industrializzate.
+
+- TAX: presenta una distribuzione bimodale con due gruppi distinti, uno con valori intorno a 300-400 e un altro con un picco marcato a 666, indicativo di differenze nella pressione fiscale tra aree.
+
+- PTRATIO: si concentra principalmente tra 17 e 21, suggerendo una certa omogeneità in questo fattore educativo con variazioni limitate.
+
+- NOX: evidenzia una distribuzione asimmetrica verso valori bassi, con una coda verso l’alto, riflettendo vari livelli di inquinamento nelle diverse zone.
+
+- AGE: è sbilanciata verso valori elevati, indicando che molte case sono piuttosto vecchie.
+
+- DIS: presenta una distribuzione a destra con una lunga coda, suggerendo che alcune abitazioni si trovano a distanze maggiori dai centri di lavoro.
+
+- RAD:ha un picco netto sul valore massimo 23, con il resto delle osservazioni distribuite tra valori più bassi, riflettendo una distinzione tra aree altamente accessibili e meno.
+
+- LSTAT: tende a valori bassi ma con una coda verso valori più alti, indicando la presenza di zone socio-economicamente svantaggiate.
+
+```{r}
+df %>% 
+  ggplot(aes(x = Price)) +
+  geom_histogram(
+    aes(y = after_stat(density)), bins = 30, fill = "coral", color = "black", alpha = 0.6) +
+  geom_density(
+    color = "darkred", linewidth = 1.2) +
+  labs(
+    title = "Distribuzione di Price",
+    x = "Price",
+    y = "Densità") +
+  theme_bw()
+```
+
+Dal grafico della variabile Price si osserva una distribuzione unimodale con un picco intorno a valori di prezzo tra 20 e 25, indicando che la maggior parte degli immobili si colloca in questa fascia di prezzi. La presenza di una coda destra più estesa suggerisce una discreta asimmetria positiva, con alcuni immobili aventi valori di prezzo più elevati rispetto alla media.
+
+Data la presenza d asimmetrie significative in diverse variabili del dataset, è stata condotta un'analisi preliminae degli outlier per identificare valori anomali che potessero influenzare l'interpretazione dei risultati.
+Per individuare i valori anomali nelle variabili numeriche del dataset, è stato utilizzato il metodo dell'intervallo interquartile (IQR), in cui si è estratto il sottoinsieme delle colonne numeriche del dataset originale. Per ogni variabile numerica x sono stati calcolati:
+
+- Il primo quartile (Q1), ovvero il valore sotto cui si trova il 25% dei dati.
+
+- Il terzo quartile (Q3), ovvero il valore sotto cui si trova il 75% dei dati.
+
+- L’intervallo interquartile (IQR) come differenza tra Q3 e Q1.
+
+Per individuare i valori anomali (outlier), si estendono i limiti naturali dei dati oltre il 25° e 75° percentile, calcolando: 
+
+- *lower = Q1 - 1.5 x IQR*
+
+- *upper = Q3 + 1.5 x IQR*
+
+Infine si sono contati i valori al di fuori di questi limiti. 
+
+```{r}
+df_num <- df%>%select_if(is.numeric)
+
+outliers <- sapply(df_num, function(x) {
+  Q1 <- quantile(x, 0.25, na.rm= TRUE)
+  Q3 <- quantile(x, 0.75, na.rm = TRUE)
+  IQRV <- Q3 - Q1
+  lower <- Q1- 1.5 * IQRV
+  upper <- Q3 + 1.5 * IQRV
+  sum(x<lower | x > upper, na.rm = TRUE)
+  })
+
+outliers
+```
+
+L'individuazione dei valori anomali e stata effettuata sulle variabili numeriche utilizzando il metodo dell intervallo interquartile IQR. Per ciascuna variabile sono stati calcolati il primo quartile Q1 e il terzo quartile Q3 e l intervallo interquartile e stato definito come la differenza tra Q3 e Q1. I valori sono stati considerati outlier quando risultavano inferiori al limite inferiore o superiori al limite superiore determinati a partire dall IQR.
+
+Per gestire i valori anomali nelle variabili numeriche, è stato applicato un procedimento di *capping* ai percentili 1° e 99°. Questo metodo consiste nel sostituire tutti i valori inferiori al 1° percentile con il valore stesso del 1° percentile e, analogamente, sostituire tutti i valori superiori al 99° percentile con il valore limite corrispondente.In questo modo si "limita" l’estensione dei valori estremi senza eliminarli, preservando la struttura generale dei dati ma riducendo l’impatto degli outlier sulle analisi e sui modelli.
+
+```{r}
+df_num_capped <- as.data.frame(lapply(df_num, function(x) {
+  low_limit <- quantile(x, probs = 0.01)
+  high_limit <- quantile(x, probs = 0.99)
+  x <- ifelse(x < low_limit, low_limit,
+              ifelse(x > high_limit, high_limit, x))
+  return(x)
+}))
+
+summary(df_num_capped)
+```
+
+```{r}
+par(mfrow = c(2,3)) 
+par(cex=0.6) 
+vars <- c("CRIM", 
+          "ZN", 
+          "RM", 
+          "Price",
+          "B", 
+          "DIS") 
+for (v in vars){ 
+  qqnorm(df_num_capped[[v]], 
+           main = paste("Q-Q Plot per", v)) 
+  qqline(df_num_capped[[v]], col="mediumpurple") }
+```
+
+Nonostante l’applicazione del capping per limitare l’effetto degli outlier estremi, diverse variabili continuano a mostrare una forte asimmetria nelle loro distribuzioni, come evidenziato dai QQ plot. Questa situazione è probabilmente dovuta alla natura intrinseca delle variabili, che presentano distribuzioni fortemente sbilanciate con code pesanti o valori concentrati in fasce ristrette. Il capping infatti riduce solo l’impatto degli outlier più estremi, senza modificare la forma complessiva della distribuzione. 
+
+In questo caso si considera l'esclusione di queste variabili particolarmente problematiche per migliorare la qualità complessiva del modello.
+
+```{r}
+vars <- df_num_capped[, c("NOX", "RM", "LSTAT", "PTRATIO", "Price", "INDUS", "TAX", "AGE", "DIS")]
+```
+
+```{r}
+ggplot(df, aes(x = CHAS, y = Price)) +
+  geom_boxplot(fill = "lightgreen") +
+  labs(title = "Distribuzione del prezzo in base a CHAS",
+       x = "Confina con fiume Charles",
+       y = "Prezzo") +
+  theme_minimal()
+```
+
+L’analisi bivariata tra il prezzo delle abitazioni e la variabile CHAS evidenzia differenze significative in funzione della vicinanza al fiume Charles. Il boxplot mostra come le abitazioni situate in prossimità del fiume presentino una mediana del prezzo più elevata rispetto a quelle che non confinano con il fiume. In particolare:
+
+- le abitazioni confinanti con il fiume: hanno una mediana di prezzo superiore a 25 e una maggiore variabilità;
+
+- le abitazioni non confinanti hanno mediana intorno a 20 con una distribuzione più concentrata e la presenza di alcuni outlier rappresentativi di prezzi elevati ma meno frequenti.
+
+```{r}
+cor_matrix <- cor(vars)
+
+corrplot(
+  cor_matrix,
+  method = "color",
+  type = "upper",
+  addCoef.col = "black",
+  number.cex = 0.7,
+  tl.cex = 0.8,
+  diag = FALSE,
+  col = colorRampPalette(c("steelblue", "white", "firebrick"))(200)
+)
+
+```
+
+La matrice di correlazione evidenzia diverse relazioni significative tra le variabili analizzate. Si osservano correlazioni positive molto forti tra l’indice industriale (INDUS) e il livello di inquinamento da ossidi di azoto (NOX) (r = 0.77), nonché tra INDUS e l’imposta sulla proprietà (TAX) (r = 0.65). Questi risultati indicano che le aree con maggiore attività industriale tendono a presentare livelli di inquinamento e tassazioni più elevati.
+
+Il numero medio di stanze per abitazione (RM) risulta fortemente correlato negativamente con NOX (r = -0.62) e con la percentuale di popolazione a basso status socioeconomico (LSTAT) (r = -0.36), mentre è positivamente correlato con il prezzo delle abitazioni (Price) (r = 0.71), suggerendo che abitazioni più spaziose sono associate a zone meno inquinate, con popolazioni meno svantaggiate e con valori immobiliari maggiori.
+Il prezzo delle abitazioni presenta inoltre una correlazione negativa marcata con LSTAT (r = -0.74), sottolineando come aree con popolazioni a basso status siano associate a prezzi inferiori.
+
+Altre relazioni significative includono la correlazione negativa tra il rapporto studenti-insegnanti (PTRATIO) e il prezzo (r = -0.48) e la correlazione positiva tra l’età delle abitazioni (AGE) e le imposte (TAX) (r = 0.51).
+
+Per migliorare l’interpretazione delle relazioni tra variabili nel matrix plot, è stata implementata una funzione personalizzata che sostituisce il classico scatter plot nel pannello superiore con la visualizzazione del coefficiente di correlazione di Pearson. La funzione calcola il valore della correlazione tra le due variabili considerando solo le osservazioni complete, formattando il risultato con due cifre decimali per una migliore leggibilità. Il valore numerico viene mostrato centralmente nel pannello, e assume colore rosso quando la correlazione è forte (valore assoluto superiore a 0.7), altrimenti viene visualizzato in nero, favorendo così un’immediata individuazione delle associazioni significative.
+
+```{r scatter_matrix, fig.width=9, fig.height=9}
+panel.cor <- function(x, y, digits = 2, prefix = "", cex.cor = 1.2, ...) {
+  usr <- par("usr"); on.exit(par(usr))
+  par(usr = c(0, 1, 0, 1))
+  r <- cor(x, y, use = "complete.obs")
+  txt <- formatC(r, format = "f", digits = digits)
+  txt <- paste0(prefix, txt)
+  col <- ifelse(abs(r) > 0.7, "red", "black")
+  text(0.5, 0.5, txt, cex = cex.cor, col = col)
+}
+
+pairs(vars, upper.panel = panel.cor, lower.panel = panel.smooth) 
+```
+
+Nel pairs plot sono rappresentate le principali relazioni bivariate tra le variabili del dataset. Nei pannelli inferiori sono riportati gli scatter plot con la curva di regressione locale (loess), che evidenziano la direzione e la forma delle relazioni tra ogni coppia di variabili. Ad esempio, si osserva una relazione inversa tra la percentuale di popolazione a basso status economico (LSTAT) e il prezzo dell’abitazione (Price). Al contrario, il numero medio di stanze per abitazione (RM) risulta correlato positivamente con il prezzo. 
+
+Nei pannelli superiori sono invece visualizzati i coefficienti di correlazione di Pearson fra le variabili, con valori numerici arrotondati a due cifre decimali. Le correlazioni più forti (valore assoluto superiore a 0.7) sono evidenziate in rosso per facilitarne l’individuazione. Tra queste si segnalano:
+
+- Una forte correlazione positiva tra NOX (ossidi di azoto) e INDUS (percentuale di terreno industriale), che indica che aree più industrializzate presentano livelli maggiori di inquinanti atmosferici (r = 0.77).
+
+- Una correlazione negativa marcata tra NOX e DIS (distanza dai centri di lavoro) (r = -0.78), a indicare che più si è lontani dalle aree di attività industriale, minore è il livello di NOX.
+
+
+## ANALISI DELLE COMPONENTI PRINCIPALI (PCA)
+
+L’Analisi delle Componenti Principali (PCA) è una tecnica di riduzione della dimensionalità ampiamente utilizzata nell’analisi multivariata dei dati. Essa consente di sintetizzare l’informazione contenuta in un set di variabili correlate trasformandole in un numero minore di variabili, chiamate componenti principali, che sono combinazioni lineari ortogonali delle variabili originali.
+
+Le componenti principali sono ordinate in modo tale da catturare progressivamente la massima varianza dei dati, facilitando così la visualizzazione, l’interpretazione e la successiva modellazione, soprattutto quando il dataset presenta elevate correlazioni tra le variabili o un numero molto grande di feature.
+
+Un passaggio cruciale nella PCA è la standardizzazione delle variabili, ovvero la trasformazione delle variabili affinché abbiano media zero e varianza uno. Questo è particolarmente importante quando le variabili originali sono misurate su scale differenti, poiché la PCA è sensibile alla scala dei dati e tenderebbe a privilegiare le variabili con varianza maggiore, distorcendo i risultati.
+
+La standardizzazione garantisce che ogni variabile contribuisca in modo equo alla determinazione delle componenti principali, evitando preponderanze dovute all’unità di misura o alla dispersione.
+
+```{r}
+# Standardizza
+vars_scaled <- scale(vars)
+```
+
+
+```{r}
+pca_result <- prcomp(vars_scaled, center = TRUE, scale. = TRUE)
+summary(pca_result)
+```
+
+Nel nostro caso, la prima componente principale (PC1) spiega circa il 56.6% della varianza totale, una quota significativa del dataset. La seconda componente (PC2) aggiunge un ulteriore 16.6%. Insieme, le prime due componenti spiegano oltre il 73% della varianza complessiva, indicando che gran parte dell’informazione multidimensionale è sintetizzata efficacemente in uno spazio bidimensionale. Le componenti dalla terza in poi spiegano porzioni di varianza sempre più piccole, con la terza componente che contribuisce con circa il 8.9%. 
+
+```{r}
+fviz_eig(pca_result, addlabels = TRUE, ylim = c(0, 60),
+         main = "Varianza cumulativa spiegata")
+```
+
+Il grafico della varianza cumulativa spiegata (scree plot) mostra chiaramente come la prima componente (PC1) catturi la maggior parte dell’informazione (56.6%), seguita da un deciso calo nell’apporto della seconda componente (16.6%). Usando il metodo del gomito, si identifica il punto in cui l’incremento aggiuntivo di varianza spiegata si riduce sensibilmente: in questo caso, dopo la seconda componente la pendenza della curva si appiattisce notevolmente. Pertanto, si decide di mantenere le prime due componenti principali che insieme spiegano oltre il 73% della varianza totale, garantendo un buon compromesso tra la semplicità del modello e la quantità di informazione preservata.
+
+```{r}
+pca_result$rotation
+```
+
+I coefficienti delle variabili, noti come loadings, rappresentano i pesi con cui ciascuna variabile originaria contribuisce alle componenti principali derivate dalla PCA. Questi coefficienti indicano quanto e in che direzione una variabile influenza ciascuna componente.
+
+Per esempio, nella prima componente (PC1), sono importanti variabili come NOX, LSTAT, INDUS e TAX con segno positivo, mentre RM e DIS hanno un valore negativo. Questo significa che PC1 rappresenta un insieme di caratteristiche che vanno da zone più inquinate e con condizioni peggiori a zone con case più grandi e più distanti dall’inquinamento.
+
+La seconda componente (PC2) ha invece carichi negativi su RM e Price e positivi su DIS e PTRATIO, indicando una diversa combinazione di variabili legate alla qualità abitativa e alla distanza dai servizi.
+
+```{r}
+# PC1 vs PC2 
+fviz_pca_var(pca_result, 
+             axes = c(1, 2), 
+             col.var = "contrib", 
+             gradient.cols = c("blue", "yellow", "red"), 
+             repel = TRUE, 
+             title = "Mappa variabili - PC1 vs PC2")
+```
+
+Il grafico rappresenta la proiezione delle variabili originali nello spazio definito dalle prime due componenti principali (PC1 e PC2) della PCA. Queste due componenti spiegano complessivamente circa il 73% della varianza totale, fornendo una sintesi efficace delle informazioni multidimensionali.
+
+Le frecce indicano la direzione e l’intensità della correlazione di ciascuna variabile con le due componenti: frecce più lunghe corrispondono a variabili maggiormente correlate con la componente rappresentata sull’asse, mentre l’angolo tra due frecce segnala la relazione di correlazione tra due variabili (freccia parallela = correlazione positiva, freccia opposta = correlazione negativa, angolo retto = nessuna correlazione).
+
+Dal grafico emergono diverse osservazioni rilevanti:
+
+- Variabili come NOX, INDUS, AGE e TAX sono fortemente correlate positivamente con PC1, indicando che questa componente sintetizza caratteristiche legate a inquinamento, presenza di industrie e vecchiaia delle abitazioni.
+
+- RM e Price, allineate in direzione opposta a queste variabili, mostrano un’associazione inversa con PC1, suggerendo che le abitazioni con più stanze e prezzo elevato sono generalmente associate a condizioni migliori e meno inquinate.
+
+- La variabile PTRATIO si associa maggiormente a PC2, evidenziando un diverso aspetto legato al rapporto studenti-docenti nelle scuole della zona.
+
+- Variabili come DIS e Price sono invece correlate positivamente con PC2, indicando che questa componente riflette anche la distanza dai centri di lavoro e la qualità abitativa.
+
+La colorazione delle frecce, basata sulla contribuzione delle variabili alle componenti, mette in evidenza come NOX, DIS e Price siano tra le variabili più influenti nella definizione delle prime due componenti.
+
+
+## ANALISI CLUSTER
+
+Il clustering è una tecnica di analisi dei dati che permette di suddividere un insieme di osservazioni in gruppi (cluster) omogenei, in cui gli elementi all’interno di uno stesso gruppo sono più simili tra loro rispetto a quelli appartenenti ad altri gruppi. Questo approccio è utile per scoprire strutture nascoste nel dataset e per raggruppare dati con caratteristiche simili.
+
+Nel contesto di dati ad alta dimensionalità, come quelli analizzati con la PCA, il clustering viene spesso applicato sulle componenti principali per semplificare la struttura e migliorare la qualità del raggruppamento.
+
+Prima di eseguire il clustering, è importante determinare il numero ottimale di cluster da utilizzare. Per questo si utilizzano metodi come:
+
+- Metodo del gomito (WSS): valuta la diminuzione della variabilità all’interno dei cluster al variare del numero di gruppi, suggerendo il punto in cui aggiungere nuovi cluster non migliora significativamente la qualità del raggruppamento.
+
+- Metodo della silhouette: quantifica quanto ogni punto è ben assegnato al proprio cluster, fornendo un indice che aiuta a identificare il numero di cluster che meglio separa le osservazioni
+
+
+Per il metodo del gomito viene creato un vettore *wss* per memorizzare la somma delle distanze quadratiche all’interno dei cluster (Within-Cluster Sum of Squares) per valori di cluster da 1 a 10. Per ogni valore di k, il clustering k-means viene eseguito sui dati scalati (vars_scaled), con 25 inizializzazioni casuali per ridurre l’effetto di soluzioni subottimali. Il valore totale di somma delle distanze interne è salvato nel vettore wss.
+
+Infine, viene tracciato un grafico che mostra come la WSS diminuisca all’aumentare del numero di cluster. Il grafico aiuta a identificare il punto in cui aggiungere ulteriori cluster non migliora significativamente la qualità del raggruppamento, ovvero il cosiddetto “gomito”. Questo punto è considerato il numero ottimale di cluster da utilizzare.
+
+```{r}
+wss <- numeric(10)
+set.seed(123)
+for(k in 1:10){
+  wss[k] <- kmeans(vars_scaled, centers = k, nstart = 25)$tot.withinss
+}
+plot(1:10, wss, type="b",
+     xlab = "Numero di cluster",
+     ylab = "WSS",
+     main = "Metodo del gomito")
+```
+
+Nel grafico si osserva un forte calo di WSS passando da 1 a 2 cluster, seguito da una riduzione più graduale per valori maggiori di cluster. Il "gomito", cioè il punto in cui la curva inizia a livellarsi, si presenta intorno a 2-3 cluster.
+
+Successivamente si calcola la media dell’indice silhouette per un numero di cluster variabile da 2 a 10, al fine di valutare la qualità del clustering k-means.
+
+```{r}
+avg_sil <- numeric(10)
+
+for(k in 2:10){
+  kmeans_k <- kmeans(vars_scaled, centers = k, nstart = 25)
+  sil <- silhouette(kmeans_k$cluster, dist(vars_scaled))
+  avg_sil[k] <- mean(sil[, 3])
+}
+
+plot(2:10, avg_sil[2:10], type = "b", 
+     xlab = "Numero di cluster", ylab = "silhouette",
+     main = "Metodo silhouette")
+```
+
+Nel grafico, il valore massimo della silhouette media si trova a 2 cluster, suggerendo che questa configurazione produce la miglior separazione e coesione dei gruppi. Aumentando il numero di cluster, l’indice tende a diminuire, indicando che ulteriori suddivisioni non migliorano la qualità del clustering.
+
+Questo risultato conferma e rafforza l’indicazione già emersa dal metodo del gomito, evidenziando che 2 cluster rappresentano una scelta adeguata per i dati analizzati.
+
+```{r}
+set.seed(123) # riproducibilità
+kmeans_result2 <- kmeans(vars_scaled, centers = 2, nstart = 25)
+kmeans_result2$size
+```
+I valori indicano il numero di osservazioni presenti in ciascuno dei due cluster identificati dall’algoritmo di clustering. In questo caso, il primo cluster contiene 228 elementi, mentre il secondo cluster ne contiene 278. Questa distribuzione delle dimensioni suggerisce che i due gruppi sono abbastanza bilanciati in termini di numerosità, il che può facilitare ulteriori analisi e interpretazioni, evitando problemi legati a cluster troppo sbilanciati o piccoli. Per valutare la qualità del clustering effettuato con il metodo k-means, sono stati considerati due indicatori principali:
+
+- Coesione interna totale (tot.withinss): indica quanto i dati all’interno dei cluster sono raggruppati in modo compatto. Più basso è questo valore, più i cluster sono “stretti” e omogenei internamente.
+
+- Percentuale di variabilità spiegata tra cluster: questa percentuale rappresenta quanta parte della variabilità totale dei dati è spiegata dalla separazione tra i diversi cluster. Se la percentuale è alta, significa che i cluster sono ben distinti tra loro, cioè i centri dei cluster sono lontani e formano gruppi differenti. Al contrario, una percentuale bassa indica che i cluster sono poco separati e i dati potrebbero non essere suddivisi in modo molto efficace.
+
+
+```{r}
+# calcolo della coesione totale
+withinss2 <- kmeans_result2$tot.withinss
+
+# variabilita
+totss2 <- kmeans_result2$betweenss / kmeans_result2$totss * 100
+
+withinss2
+totss2
+```
+Per k=2, si ottiene una coesione interna (tot.withinss) pari a 2592.428 e una percentuale di variabilità spiegata tra i cluster del 42.96%. Questi valori indicano che i cluster non sono molto compatti internamente e la separazione tra i gruppi non è particolarmente marcata.
+
+Per verificare se è possibile migliorare la qualità del clustering, si procede a calcolare il modello con k=3 cluster, confrontando i valori di coesione interna e di variabilità spiegata ottenuti.
+
+```{r}
+set.seed(123)
+kmeans_result3 <- kmeans(vars_scaled, centers = 3, nstart = 25)
+kmeans_result3$size
+```
+
+Il clustering con k=3 ha prodotto tre gruppi di dimensioni relativamente bilanciate: il primo cluster contiene 184 elementi, il secondo 130, e il terzo 192.
+
+```{r}
+# calcolo della coesione totale
+withinss3 <- kmeans_result3$tot.withinss
+
+# variabilita
+totss3 <- kmeans_result3$betweenss / kmeans_result3$totss * 100
+
+withinss3
+totss3
+```
+
+Per k=3, il valore di coesione interna (tot.withinss) è 2139.345, inferiore rispetto a valori ottenuti con un numero minore di cluster, il che indica che i punti all’interno di ciascun cluster sono più vicini tra loro e quindi i gruppi sono più compatti.
+
+La percentuale di variabilità spiegata dal modello è circa il 52.93%, suggerendo che più della metà della variabilità totale dei dati è catturata dalla differenziazione tra i cluster. Ciò indica una buona separazione tra i gruppi e giustifica la scelta di k=3 come numero di cluster adeguato.
+
+Per approfondire la comprensione dei gruppi individuati dal clustering con k=3, sono state integratoe le informazioni risultanti dall’assegnazione dei cluster direttamente nel dataset originale. In particolare, la variabile cluster è stata aggiunta al data frame contenente le variabili di interesse tramite la funzione mutate(), consentendo di associare ad ogni osservazione il proprio cluster di appartenenza come fattore categorico.
+
+Successivamente, per ciascun cluster, sono state calcolate le medie di tutte le variabili numeriche mediante la funzione summarise() combinata con group_by(). Questa operazione ha prodotto una tabella riassuntiva che evidenzia le caratteristiche medie di ogni gruppo, facilitando l’identificazione delle differenze distintive tra i cluster.
+
+```{r}
+vars <- vars %>%
+  mutate(cluster = as.factor(kmeans_result3$cluster))
+
+# calcola la media per cluster
+summary_cluster <- vars %>%
+  group_by(cluster) %>%
+  summarise(across(where(is.numeric), mean))
+
+summary_cluster
+```
+Dall’analisi delle medie delle variabili chiave per ciascuno dei tre cluster emergono profili distinti che aiutano a comprendere le differenze sottostanti tra i gruppi individuati dal clustering:
+
+- Cluster 1 presenta i valori medi più elevati di NOX (0.68) e LSTAT (18.24), indicatori rispettivamente di maggiore inquinamento atmosferico e di una più alta percentuale di popolazione a basso status socio-economico. Parallelamente, il valore medio di RM (5.98), numero medio di stanze per abitazione, è relativamente basso ed è associato al prezzo medio degli immobili più contenuto (16.83). Questi dati suggeriscono che il cluster 1 rappresenta tipicamente aree con condizioni ambientali e socio-economiche più svantaggiate e abitazioni di qualità inferiore.
+
+- Cluster 2 si differenzia nettamente per il valore elevato di RM (7.05), che indica abitazioni più spaziose, e per i valori più bassi di NOX (0.47) e LSTAT (5.64), a indicare una minore presenza di inquinamento e di popolazione con basso status socio-economico. Il prezzo medio (33.27) risulta il più alto tra i cluster, coerente con un profilo di quartieri qualitativamente migliori, con infrastrutture e condizioni ambientali più favorevoli.
+
+- Cluster 3 assume un profilo intermedio: valori medi di NOX (0.50) e LSTAT (12.01) che denotano condizioni ambientali e sociali meno favorevoli rispetto al cluster 2, ma migliori rispetto al cluster 1. Anche la dimensione delle abitazioni (RM pari a 6.06) e il prezzo medio (20.77) si collocano a livelli intermedi, suggerendo che questo cluster rappresenta aree residenziali di qualità media.
+
+
+```{r}
+fviz_cluster(kmeans_result3, data = vars_scaled,
+             geom = "point", 
+             ellipse.type = "convex", 
+             palette = "ginger",
+             ggtheme = theme_minimal(),
+             main = "Clustering con k=3")
+```
+
+La figura illustra la segmentazione ottenuta mediante il metodo di clustering con k=3, visualizzata sulle prime due componenti principali (Dim1 e Dim2) che cumulativamente spiegano il 73,2% della variabilità complessiva del dataset. L’analisi grafica evidenzia una netta separazione tra i tre cluster, a testimonianza dell’efficacia del modello nel differenziare gruppi omogenei. Si osserva una leggera sovrapposizione fra i cluster 1 e 3, indicativa di una zona di confine dove alcune osservazioni potrebbero avere caratteristiche comuni a entrambi i gruppi, possibile effetto di una riduzione dimensionale o di una vicinanza strutturale reale nei dati. Il cluster 2  appare ben separato e compatto rispetto agli altri due, suggerendo un gruppo con caratteristiche particolarmente omogenee.
+
+
+## REGRESSIONE LINEARE MULTIPLA
+
+La regressione lineare multipla è una tecnica statistica utilizzata per modellare la relazione tra una variabile dipendente continua e più variabili indipendenti. Questo metodo permette di quantificare l’effetto di ciascuna variabile esplicativa sul valore della variabile di interesse, controllando contemporaneamente l’influenza delle altre. Nel presente studio, la regressione lineare multipla sarà applicata per analizzare la relazione tra il prezzo degli immobili e le variabili selezionate, al fine di fornire un modello predittivo e interpretativo efficace.
+
+Per garantire una valutazione affidabile delle performance del modello, il dataset è stato suddiviso in due sottoinsiemi: un set di addestramento, utilizzato per stimare i parametri del modello, e un set di test, riservato alla verifica delle capacità predittive su dati nuovi e non utilizzati in fase di stima.
+La suddivisione è stata effettuata in modo casuale ma riproducibile, assicurando che la stessa divisione possa essere replicata per confronti futuri e per garantire la trasparenza dell’analisi. Infine, è stata controllata la dimensione dei due sottoinsiemi per confermare che la proporzione tra training e test sia rispettata, garantendo un’adeguata quantità di dati per entrambe le fasi.
+
+
+```{r}
+set.seed(123)  # riproducibilità
+n <- nrow(df)
+train_indices <- sample(seq_len(n), size = floor(0.75 * n))  # 75% training
+train_data <- df[train_indices, ]
+test_data <- df[-train_indices, ]
+
+dim(train_data)
+dim(test_data)
+```
+La suddivisione del dataset originale ha prodotto due sottoinsiemi coerenti con le proporzioni previste: il training set contiene 379 osservazioni mentre il test set ne contiene 127, entrambi con 14 variabili.
+
+Per ottimizzare il modello di regressione lineare multipla e migliorare l’equilibrio tra complessità e capacità predittiva, ho applicato la procedura di selezione automatica delle variabili tramite la funzione *step()*. Questa metodologia, nota come stepwise selection, consente di aggiungere o rimuovere iterativamente variabili dal modello in base a criteri statistici (come l’Akaike Information Criterion, AIC), al fine di individuare il sottoinsieme di predittori più rilevanti. 
+
+```{r}
+model1 <- lm(Price ~  ., data = train_data)
+model_step <- step(model1)
+summary(model_step)
+```
+L’algoritmo ha iniziato con un modello completo che includeva tutte le 13 variabili predittive disponibili e ha valutato iterativamente l’impatto della rimozione di ciascuna variabile, confrontando il valore di AIC risultante.
+
+Il processo ha identificato inizialmente due variabili (AGE e INDUS) la cui esclusione riduceva l’AIC (da 1192 a 1188), segnalando un miglioramento del compromesso tra bontà di adattamento e parsimonia del modello. Procedendo con la rimozione di queste variabili, la procedura ha fermato la selezione quando ulteriori esclusioni avrebbero peggiorato il modello (ovvero portato a un aumento dell’AIC).
+
+Il modello finale quindi comprende 11 variabili: CRIM, ZN, CHAS, NOX, RM, DIS, RAD, TAX, PTRATIO, B e LSTAT.
+I coefficienti stimati mostrano che la maggioranza delle variabili mantiene un effetto significativo sul prezzo, confermando la rilevanza di tali predittori nella spiegazione della variabilità dei dati. Il modello finale presenta un Adjusted R-squared molto simile a quello iniziale (circa 0.7377), confermando che la semplificazione non ha sacrificato l’efficacia predittiva.
+
+
+```{r}
+model2 <- lm(Price ~ CRIM + ZN + CHAS + NOX + RM + DIS + RAD + TAX + PTRATIO + B + LSTAT, data = train_data)
+vif(model2)
+```
+
+Dopo aver identificato una forte correlazione tra la variabile TAX e altre variabili predittive del modello, si è scelto di escluderla per ridurre la multicollinearità.
+
+```{r}
+model3 <- lm(Price ~ CRIM + ZN + CHAS + NOX + RM + DIS + RAD + PTRATIO + B + LSTAT, data = train_data)
+summary(model3)
+vif(model3)
+```
+
+Il modello di regressione lineare stimato spiega circa il 73.4% della variabilità della variabile dipendente Price (R² = 0.7328), suggerendo una buona capacità predittiva complessiva.
+
+I coefficienti stimati indicano l’effetto marginale di ciascun predittore sul prezzo, tenendo costanti le altre variabili. La maggior parte dei coefficienti risulta statisticamente significativa (p-value < 0.01), in particolare variabili come RM, LSTAT, NOX e PTRATIO mostrano forti effetti con elevata significatività.
+Per quanto riguarda la multicollinearità, i valori di VIF riportati sono tutti inferiori a 5, con il valore massimo di circa 3.52 (per NOX), indicazione che la collinearità tra variabili è contenuta e non dovrebbe compromettere la stabilità delle stime.
+
+
+Per valutare la bontà del modello di regressione e verificare l’ipotesi di normalità degli errori, si è calcolata la distribuzione dei residui del modello. In particolare, è stato estratto il vettore dei residui dal modello (model3) e ne sono stati calcolati la media e la deviazione standard. Successivamente, si è costruito un istogramma con densità normalizzata dei residui affiancato dalla curva teorica della distribuzione normale con media e deviazione standard corrispondenti.
+
+```{r}
+residui <- residuals(model3)
+residuals_df <- data.frame(residui = residui)
+
+# Calcolo media e deviazione standard dei residui
+mu <- mean(residui)
+sigma <- sd(residui)
+
+ggplot(residuals_df, aes(x = residui)) +
+  geom_histogram(aes(y = ..density..), 
+                 color = 'black', fill = 'skyblue', binwidth = 1) +
+  stat_function(fun = dnorm, args = list(mean = mu, sd = sigma),
+                color = "red", size = 1) +
+  ggtitle("Istogramma dei residui") +
+  ylab("Densità")
+```
+
+L’istogramma dei residui del modello mostra una distribuzione approssimativamente centrata attorno a zero, condizione necessaria per un modello adeguato. Tuttavia, si osserva una leggera asimmetria positiva, con una coda più estesa verso valori residui positivi rispetto a quanto atteso da una distribuzione normale teorica. Questa deviazione suggerisce una non perfetta normalità degli errori, che potrebbe indicare la presenza di eteroschedasticità, outlier o componenti sistematiche non adeguatamente catturate dal modello attuale.
+
+Per approfondire queste osservazioni, si è analizzato il grafico Residui vs Valori Predetti, che consente di verificare l’ipotesi di omoscedasticità, ovvero che la varianza degli errori sia costante per ogni livello dei valori predetti. Infine, si è esaminato il Q-Q plot dei residui, utile per verificare la normalità della distribuzione degli errori confrontando quantili osservati con quantili teorici di una distribuzione normale. 
+
+```{r}
+par(mfrow = c(1, 2))
+
+# Residui vs valori predetti
+plot(model1$fitted.values, residuals(model3),
+     xlab = "Valori Predetti",
+     ylab = "Residui",
+     main = "Residui vs valori predetti")
+abline(h = 0, col = "red")
+
+# QQ-plot dei residui
+qqnorm(residuals(model3))
+qqline(residuals(model3), col = "red")
+
+par(mfrow = c(1, 1))
+```
+
+Il grafico Residui vs Valori Predetti mostra una distribuzione dei residui abbastanza uniforme lungo tutto l’intervallo dei valori predetti, senza variazioni evidenti nella dispersione. Questo indica che la varianza degli errori è approssimativamente costante, confermando l’assunzione di omoscedasticità necessaria per la validità del modello.
+
+Nel Q-Q plot, i residui si allineano in modo soddisfacente lungo la linea di riferimento, suggerendo una distribuzione dei residui vicina alla normalità. Sono tuttavia presenti leggere deviazioni nelle code, in particolare nella parte superiore destra, coerenti con una lieve asimmetria già osservata nell’istogramma.
+
+Per accertare la validità dell’assunzione di omoschedasticità nel modello, è stato applicato il test studentized di Breusch-Pagan.
+
+```{r}
+bptest(model3)
+```
+
+Il test ha restituito una statistica di 56.427 con 10 gradi di libertà e un p-value estremamente basso (4.177e-06), inferiore alla soglia convenzionale di significatività (0.05). Tale risultato permette di rifiutare l’ipotesi nulla di varianza costante degli errori, indicando la presenza di eteroschedasticità.
+Questa condizione implica che la varianza degli errori varia in modo significativo in relazione ai valori delle variabili predittive, il che potrebbe compromettere l’efficienza degli stimatori ordinari e l’affidabilità degli intervalli di confidenza e dei test statistici basati su errori standard classici.
+
+Al fine di correggere la presenza di eteroschedasticità rilevata nel modello di regressione (come evidenziato dal test di Breusch-Pagan), è stata applicata una stima degli errori standard robusti utilizzando il metodo HC3 tramite la funzione coeftest() del pacchetto lmtest con la matrice di varianza-covarianza robusta. 
+
+Il metodo HC3 tratta gli errori in modo da ridurne il bias legato alla varianza non costante degli errori (eteroschedasticità), modificando la matrice di varianza-covarianza degli stimatori dei coefficienti per renderla più affidabile rispetto ai metodi più semplici come HC0 o HC1. Questa procedura non modifica le stime puntuali dei coefficienti, ma aggiorna gli errori standard, i valori t e i p-value tenendo conto della non costanza della varianza degli errori. Di conseguenza, le inferenze statistiche risultano più affidabili, riducendo il rischio di trarre conclusioni errate dovute a varianze non omogenee degli errori.
+
+
+```{r}
+coeftest(model3, vcov = vcovHC(model3, type = "HC3"))
+```
+
+Il modello di regressione lineare multipla, stimato con correzione dei coefficienti tramite errori standard robusti HC3, evidenzia effetti significativi di molteplici predittori sulla variabile risposta "Prezzo".
+
+Le variabili CRIM, ZN, CHAS, NOX, RM, DIS, RAD, PTRATIO e LSTAT risultano fortemente associate al prezzo con livelli di significatività elevati, mentre la variabile B si mostra marginalmente significativa (p ≈ 0.068).
+
+I coefficienti stimati indicano che un aumento di NOX e LSTAT è associato a una diminuzione del prezzo, coerentemente con la natura di queste caratteristiche, mentre un incremento di RM o CHAS tende a far aumentare il prezzo mediamente.
+L’adozione degli errori standard robusti HC3 ha permesso di ottenere inferenze più affidabili correggendo gli effetti di eventuale eteroschedasticità, rafforzando la fiducia nei risultati.
+
+```{r}
+predicted_test <- predict(model3, newdata = test_data)
+
+ggplot(data = test_data, aes(x = Price, y = predicted_test)) +
+  geom_point(color = "mediumpurple", alpha = 0.6, size = 2) +
+  geom_abline(slope = 1, intercept = 0, color = "red", size = 1) + 
+  labs(
+    title = "Confronto tra valori osservati e predetti sul test set",
+    x = "Prezzi osservati",
+    y = "Prezzi predetti"
+  ) +
+  theme_minimal()
+```
+
+Lo scatterplot mostra un confronto tra i prezzi osservati e quelli predetti dal modello sul test set. In generale, si osserva che le predizioni seguono abbastanza bene la linea di identità, indicando una buona capacità del modello di stimare i valori reali.
+Tuttavia, si nota una certa dispersione attorno alla retta, soprattutto per i prezzi più elevati, dove il modello tende a sottostimare o sovrastimare in qualche caso. Questa variabilità suggerisce che il modello non riesce a catturare completamente tutte le dinamiche nei dati, soprattutto per valori estremi.
+
+Per valutare la precisione delle predizioni del modello, sono state calcolate due metriche di errore comunemente utilizzate in ambito di regressione: il Root Mean Squared Error (RMSE) e il Mean Absolute Error (MAE).
+Il RMSE fornisce una misura della deviazione quadratica media tra i valori osservati e quelli predetti, attribuendo un peso maggiore agli errori più grandi, mentre il MAE rappresenta la media degli scarti assoluti, offrendo una valutazione più diretta e meno influenzata da outlier.
+
+```{r}
+residuals <- test_data$Price - predicted_test  # residui
+
+RMSE <- sqrt(mean(residuals^2))
+MAE <- mean(abs(residuals))
+
+RMSE
+MAE
+```
+
+Le metriche di errore calcolate sul set di test indicano una buona capacità predittiva del modello. Il Root Mean Squared Error (RMSE) è pari a circa 4.96, mentre il Mean Absolute Error (MAE) risulta circa 3.70.
+Questi risultati indicano che, mediamente, le predizioni del modello si discostano dai valori reali rispettivamente di 4.96 e 3.70 unità di prezzo. Considerando la scala e la natura della variabile target, tali errori sono da ritenersi accettabili, confermando l’affidabilità del modello nel fornire stime precise.
+
+
+## CONCLUSIONI
+
+L’analisi svolta sul Boston Housing Dataset ha permesso di identificare e quantificare i principali fattori che influenzano il prezzo medio delle abitazioni nell’area di Boston.
+
+Dall’analisi esplorativa è emersa la presenza di distribuzioni asimmetriche e di valori anomali in alcune variabili, opportunamente gestiti con tecniche di capping per garantirne la robustezza nell’analisi successiva.
+
+L’Analisi delle Componenti Principali ha sintetizzato efficacemente l’informazione multidimensionale riducendo il dataset a due componenti che spiegano complessivamente il 73% della varianza, facilitando la comprensione delle relazioni tra le variabili.
+
+Il clustering ha identificato tre distinti gruppi di quartieri, caratterizzati da differenti condizioni ambientali, socio-economiche e abitative. In particolare, è stato possibile distinguere cluster rappresentanti aree svantaggiate con elevati livelli di inquinamento e minor qualità abitativa, cluster di qualità intermedia e cluster contraddistinti da caratteristiche ambientali favorevoli e prezzi elevati.
+
+La regressione lineare multipla, sviluppata e raffinata attraverso procedure di selezione automatica e gestione della multicollinearità, ha mostrato un’elevata capacità predittiva, spiegando circa il 73% della variabilità del prezzo. Variabili quali il numero medio di stanze (RM), la percentuale di popolazione a basso status socio-economico (LSTAT), e la vicinanza al fiume Charles (CHAS) sono risultate fattori significativi con impatti attesi sul prezzo degli immobili.
+
+La validazione del modello su un set di test indipendente ha confermato la sua buona capacità predittiva, con errori medi (RMSE ~4.96, MAE ~3.70) coerenti con l’ordine di grandezza della variabile target. L’analisi dei residui ha evidenziato una lieve eteroschedasticità, corretta mediante l’adozione di errori standard robusti, migliorando così l’affidabilità inferenziale del modello.
