@@ -37,7 +37,7 @@ pip install numpy matplotlib
 
 ## How to run
 
-From the `Project 1` directory, execute:
+From the `project-1-numerical-optimization` directory, execute:
 
 ```bash
 python parte1.py
@@ -47,6 +47,19 @@ python parte4.py
 ```
 
 Run the scripts from this directory because the figure and CSV output paths are relative to it. The `grafici/` folder is included in the repository.
+
+## Key results — regularized logistic regression (Part 4)
+
+| Method | Iterations | Time (ms) | Estimated order | Final error |
+|---|---|---|---|---|
+| Gradient descent (1/L) | 622 | 35.3 | 1.00 | 3.7e-07 |
+| Gradient descent (Armijo) | 533 | 46.1 | 1.00 | 3.8e-07 |
+| Newton | **5** | **1.0** | **1.96** | **1.6e-09** |
+| BFGS | 57 | 10.8 | 1.04 | 3.2e-08 |
+| Proximal gradient | 623 | 21.7 | 1.00 | 3.7e-07 |
+| FISTA | 481 | 19.3 | 0.99 | 3.3e-07 |
+
+Newton's method converges in 5 iterations with near-quadratic order, while first-order methods need hundreds of iterations. Full results in [`risultati_pt4.csv`](risultati_pt4.csv).
 
 ## Selected visualizations
 

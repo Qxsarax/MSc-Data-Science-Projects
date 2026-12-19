@@ -31,7 +31,7 @@ The workflow covers temporal train/validation/test splitting, preprocessing, hyp
 ## Project files
 
 ```text
-Project 2/
+project-2-optimization-for-ml/
 ├── es1_ottimizzatori.py
 ├── es2_confronto.py
 ├── figure/
@@ -53,7 +53,7 @@ pip install numpy matplotlib
 
 ## How to run
 
-From the `Project 2` directory:
+From the `project-2-optimization-for-ml` directory:
 
 ```bash
 python es1_ottimizzatori.py

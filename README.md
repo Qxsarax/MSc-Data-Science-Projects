@@ -1,32 +1,44 @@
-# MSc Data Science Projects
+# MSc Data Science & Artificial Intelligence — Projects
 
-This repository contains academic projects developed during my **Master's Degree in Data Science and Innovation Management**.
+Academic projects from my **MSc in Data Science & Artificial Intelligence** at the **Università degli Studi di Salerno**. They combine theory with hands-on implementation: several algorithms and models are built from scratch rather than taken from libraries.
 
-## About
+## Projects
 
-The projects explore different areas of Data Science, combining theoretical knowledge with practical applications, data analysis, programming and problem-solving.
+| Course | Project | What it covers | Tech |
+|---|---|---|---|
+| Artificial Intelligence and Machine Learning | [Carcinoma Classification](ai-machine-learning/) | Three-class classification of histopathological images with only 62 labelled samples; ResNet18 from scratch and comparison of 7 pooling functions; Grad-CAM | PyTorch, Albumentations |
+| Optimization Techniques for Data Science and Cybersecurity | [Numerical Optimization](optimization-techniques/project-1-numerical-optimization/) | Gradient descent, Newton, BFGS, LASSO with ISTA/FISTA, regularized logistic regression | NumPy |
+| Optimization Techniques for Data Science and Cybersecurity | [Optimization for Machine Learning](optimization-techniques/project-2-optimization-for-ml/) | Neural network with backpropagation and SGD, Momentum, Nesterov, RMSProp, Adam; logistic regression vs. SVM vs. neural network for network traffic classification | NumPy |
 
-## Courses & Projects
+## Coming soon
 
-- **Information Systems for Big Data**
-- **Massive Data Mining**
-- **Artificial Intillegnce and Machine Learning**
-- **Information Systems for Intelligence Analysis**
-- **Smart Cities and Smart Grids**
-- **Optimization Techniques for Data Science and Cybersecurity**
-- **Programming for Data Science**
-- **Generative AI and Applications**
+Projects from the other courses of the programme will be added as they are completed:
 
-Each course has a dedicated folder containing its related projects, source code, documentation and results.
+- Information Systems for Big Data
+- Massive Data Mining
+- Information Systems for Intelligence Analysis
+- Programming for Data Science
+- Generative AI and Applications
 
-## Technologies & Tools
+## Tech stack
 
-Python · SQL · Apache Spark · Docker · MATLAB · Neo4J
+Python · PyTorch · NumPy · SQL · Apache Spark · Docker · MATLAB · Neo4j
 
-## Repository Updates
+## Repository structure
 
-This repository will be progressively updated as new academic projects are completed.
+```text
+├── ai-machine-learning/
+│   ├── README.md
+│   ├── requirements.txt
+│   └── carcinoma_classification.ipynb
+├── optimization-techniques/
+│   ├── README.md
+│   ├── requirements.txt
+│   ├── project-1-numerical-optimization/
+│   └── project-2-optimization-for-ml/
+└── README.md
+```
 
-## Documentation Language
+## Language
 
-README files are written in **English** by default. Projects originally developed in Italian may retain their documentation in **Italian** to preserve consistency with the original work.
+READMEs are in English. Code, comments and notebooks of projects originally developed in Italian are kept in Italian.
