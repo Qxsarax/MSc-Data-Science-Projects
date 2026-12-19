@@ -38,10 +38,6 @@ With so little data, the main challenges are avoiding overfitting and getting a 
 - Evaluation with loss curves, metric tables and confusion matrices for each pooling variant
 - **Grad-CAM** to visualise which regions of the tissue drive each prediction
 
-## Results
-
-*Coming soon: the notebook is being re-run so that all outputs (loss curves, tables, confusion matrices and Grad-CAM maps) are visible on GitHub.*
-
 ## Tech stack
 
 Python, PyTorch, torchvision, torchmetrics, Albumentations, OpenCV, scikit-learn, pytorch-grad-cam, pandas, Matplotlib
@@ -52,7 +48,7 @@ Python, PyTorch, torchvision, torchmetrics, Albumentations, OpenCV, scikit-learn
 2. Install the dependencies: `pip install -r requirements.txt`
 3. Open [`carcinoma_classification.ipynb`](carcinoma_classification.ipynb). A GPU is recommended, for example on Google Colab.
 
-> The notebook is written in Italian.
+> The notebook is written in Italian. Outputs are not saved in the notebook: run it to reproduce loss curves, metric tables, confusion matrices and Grad-CAM maps.
 
 ## Disclaimer
 
