@@ -1,165 +1,117 @@
+# Smart Library — Automated Book Return System
 
-# Smart Library — Intelligent Study Space Management
+*MATLAB · Simulink · Stateflow · Finite State Machines · Energy Monitoring*
 
-Smart Library is an academic project developed for the **Smart Cities and Smart Grids** course at the **University of Salerno, Italy**.
+Exam project for the **Smart Cities and Smart Grids** course (MSc in Data Science & Artificial Intelligence, Università degli Studi di Salerno, A.Y. 2026/2027).
 
-The project uses **MATLAB, Simulink, and Stateflow** to simulate an intelligent system for managing university study spaces, complemented by an interactive web prototype developed with HTML, CSS, and JavaScript.
+## Problem
 
-## Project Overview
+Returning a book at a library involves several steps: registering the item, checking that the loan is valid, inspecting the book for damage and handling late returns. These are usually done by library staff. Commercial **Automated Materials Handling (AMH)** systems already automate this in several Italian and US libraries.
 
-The goal of Smart Library is to improve the availability and utilization of university study spaces through automated reservations, presence monitoring, and intelligent space management.
+Smart Library models the **decision logic of a self-service return station** that:
 
-The system simulates **10 independent study spaces**, each managed by a Finite State Machine (FSM) with four operational states:
+- coordinates the phases of the return
+- checks whether the book can be accepted (valid loan, no damage)
+- identifies and classifies anomalies
+- computes late-return penalties
+- runs the sorting motor **only for accepted returns**
+- monitors the motor's energy consumption
 
-| State | Code | Description |
+The goal fits the Smart City idea of more accessible public services with careful use of energy.
+
+## Solution
+
+The model combines **Simulink** (signal generation, logic checks, penalty and energy calculation) with **Stateflow** (a finite state machine that coordinates the return process).
+
+### Finite state machine
+
+![Stateflow finite state machine](images/stateflow_fsm.png)
+
+| State | Code | What happens |
 |---|---|---|
-| FREE | 0 | Available for use |
-| RESERVED | 1 | Reserved, awaiting check-in |
-| OCCUPIED | 2 | Currently occupied |
-| ABSENT | 3 | Temporarily unoccupied |
+| WAITING (ATTESA) | 0 | Waits for a book to be inserted |
+| RECEIVING (RICEZIONE) | 1 | Acquires the book and resets the outputs (3 s) |
+| CHECKING (VERIFICA) | 2 | Evaluates `libro_ok` = valid loan AND not damaged |
+| SORTING (SMISTAMENTO) | 3 | Motor on for `Tempo_Smistamento` = 10 s |
+| COMPLETED (COMPLETATO) | 4 | Return accepted, then back to WAITING after 5 s |
+| ANOMALY (ANOMALIA) | 5 | Return rejected, alarm on, then back to WAITING after 5 s |
 
-### Main Features
+Timings use Stateflow's `after(n, sec)` temporal logic. They are design assumptions inspired by commercial systems such as Bibliotheca flexAMH (up to 1,800–2,400 items per hour).
 
-- Automated reservation and check-in management.
-- Direct occupation without prior reservation.
-- Automatic reservation expiration after **15 minutes**.
-- Automatic space release after **10 minutes** of absence.
-- Centralized monitoring of study space availability.
-- Interactive web prototype with simulated reservations.
+### Hierarchical anomaly handling
 
-## Technologies
+**ANOMALY** is a superstate with exclusive (OR) decomposition. The actions common to every anomaly are defined once, and a **junction node** selects the specific cause:
 
-- **MATLAB / Simulink:** System modeling, simulation, and monitoring.
-- **Stateflow:** Finite State Machine implementation and temporal logic.
-- **HTML / CSS / JavaScript:** Interactive web prototype.
+![ANOMALY superstate](images/anomaly_superstate.png)
 
-## System Architecture
+| Valid loan | Damaged | `tipo_anomalia` | Classification |
+|---|---|---|---|
+| 1 | 0 | 0 | No anomaly |
+| 0 | 0 | 1 | Invalid loan |
+| 1 | 1 | 2 | Damaged book |
+| 0 | 1 | 3 | Both anomalies |
 
-### Stateflow Model
+In a real station, loan validity would come from an **RFID reader** linked to the library database. Damage detection could use a **camera and computer vision**, comparing pictures of the book taken at loan and return time.
 
-![Stateflow FSM](images/stateflow.png)
+### Simulink model
 
-Each study space is controlled by a Finite State Machine that manages transitions between FREE, RESERVED, OCCUPIED, and ABSENT states based on input signals and temporal conditions.
+![Simulink model](images/simulink_model.png)
 
-### Simulink Model
+- **Book insertion:** two Step blocks and a Sum block generate a pulse between 10 s and 12 s
+- **Acceptance check:** `libro_ok = Prestito_Valido AND NOT Libro_Danneggiato`
+- **Late penalty:** `P = late days × €0.50/day × accepted`
+- **Motor energy:** 60 W motor power integrated over time and converted to kWh, `E = ∫ P(t) dt`
+- **Monitoring:** 7 Display blocks, 2 Scopes, and Signal Logging used to generate the summary plots in MATLAB
 
-![Simulink Model](images/postazioni_simulink.png)
+## Results
 
-The Simulink model integrates 10 independent Stateflow machines, each receiving simulated input signals representing student behavior.
+Six 60-second simulations were run, changing loan validity, damage and days of delay:
 
-### Centralized Monitoring
+| Scenario | Valid loan | Damaged | Days late | Outcome | Anomaly code | Penalty | Motor energy |
+|---|---|---|---|---|---|---|---|
+| Regular return | 1 | 0 | 0 | Accepted | 0 | €0.00 | 0.167 Wh |
+| Late return | 1 | 0 | 3 | Accepted | 0 | **€1.50** | 0.167 Wh |
+| Damaged book | 1 | 1 | 0 | Rejected | 2 | €0.00 | 0 |
+| Invalid loan | 0 | 0 | 0 | Rejected | 1 | €0.00 | 0 |
+| Damaged and late | 1 | 1 | 3 | Rejected | 2 | €0.00 | 0 |
+| Both anomalies | 0 | 1 | 0 | Rejected | 3 | €0.00 | 0 |
 
-![Centralized Monitoring](images/monitoraggio_simulink.png)
+**Accepted vs. rejected return:** the accepted return goes through SORTING (motor on for 10 s). The rejected one goes straight from CHECKING to ANOMALY, with the alarm on for 5 s and the motor never started.
 
-A centralized monitoring system tracks the number of study spaces in each state and updates overall availability during the simulation.
+| Accepted return | Rejected return |
+|---|---|
+| ![Accepted return](images/accepted_return.png) | ![Rejected return](images/rejected_return.png) |
 
-## Simulation Results
+**Anomaly classification:** each scenario gets the right code, and the junction node picks the correct substate.
 
-Three simulation scenarios were conducted to verify the system's behavior.
+| Anomaly codes by scenario | Scenario 6: both anomalies |
+|---|---|
+| ![Anomaly types](images/anomaly_types.png) | ![Both anomalies](images/both_anomalies.png) |
 
-### 1. Initial Simulation — 60 Seconds
+**Energy:** cumulative energy rises only during the 10 s of sorting, up to about 0.167 Wh (60 W × 10 s = 600 J), and stays at zero for rejected returns.
 
-![Initial Simulation](images/scope_posti_liberi.png)
+![Energy over time](images/energy_over_time.png)
 
-Reservations and direct occupation reduce the number of available study spaces from 10 to 7. Temporary absences do not immediately release occupied spaces.
+| Penalties by scenario | Energy by scenario |
+|---|---|
+| ![Penalties](images/penalties.png) | ![Energy by scenario](images/energy_by_scenario.png) |
 
-### 2. Extended Simulation — 660 Seconds
+## Limitations and future work
 
-![Extended Simulation](images/scope_esteso_dettaglio.png)
+The model is a simulation. Loan validity, damage and dates are set by hand, only one return is handled at a time, and motor power and timings are assumptions, not measurements.
 
-After 600 seconds of continuous absence, a study space is automatically released, increasing availability from 7 to 8 spaces.
+Possible extensions:
 
-### 3. Reservation Expiration — 930 Seconds
+- **RFID and library database** integration to identify books and check loans automatically
+- **Computer vision** to detect visible damage by comparing pictures taken at loan and return
+- **Sorting management** for consecutive returns and different destinations
+- **Energy efficiency:** sensors to stop the motor as soon as sorting is complete, and monitoring of the whole station
 
-![Reservation Expiration](images/scope_900.jpg)
+## How to run
 
-An unconfirmed reservation automatically expires after 900 seconds, returning the study space to the FREE state.
+1. Open MATLAB with **Simulink** and **Stateflow** installed.
+2. Open [`simulink/SmartLibrary.slx`](simulink/SmartLibrary.slx).
+3. Set the input blocks (`Prestito_Valido`, `Libro_Danneggiato`, `Giorni_Ritardo`) for the scenario you want to test.
+4. Run the 60 s simulation and check the Display and Scope blocks.
 
-### Quantitative Comparison
-
-A comparison with a hypothetical traditional management approach highlights the potential benefits of automatic space release.
-
-| Metric | Traditional | Smart Library |
-|---|---|---|
-| Total spaces | 10 | 10 |
-| Available spaces | 7 | 8 |
-| Availability | 70% | 80% |
-
-**Result: +14.3% relative increase in available study spaces.**
-
-This result refers to the specific simulated scenario and does not represent measured real-world performance.
-
-## Interactive Web Prototype
-
-![Smart Library Prototype](images/prototipo.png)
-
-An interactive web prototype demonstrates how students could interact with the Smart Library system.
-
-### Features
-
-- Interactive campus map and study area selection.
-- Visualization of simulated seat availability.
-- Study space reservation and check-in.
-- Temporary absence management.
-- Simulated time controls and automatic expiration.
-
-The prototype runs directly in a web browser and operates independently of the Simulink model.
-
-## Repository Structure
-
-```text
-smart-cities-smart-grids/
-├── README.md
-├── prototype.html
-├── simulink/
-│   ├── smart_library.slx
-│   └── smart_library_test900.slx
-└── images/
-    ├── stateflow.png
-    ├── postazioni_simulink.png
-    ├── monitoraggio_simulink.png
-    ├── scope_posti_liberi.png
-    ├── scope_esteso_dettaglio.png
-    ├── scope_900.jpg
-    └── prototipo.png
-```
-
-## How to Run
-
-### MATLAB / Simulink
-
-1. Open MATLAB with Simulink and Stateflow installed.
-2. Open `simulink/smart_library.slx`.
-3. Run the simulation and inspect the Display and Scope blocks.
-4. Open `simulink/smart_library_test900.slx` to verify automatic reservation expiration.
-
-### Web Prototype
-
-Download [`prototype.html`](prototype.html) and open it in a modern web browser. No additional installation or backend server is required.
-
-## Limitations and Future Work
-
-Smart Library is a simulation-based academic prototype. Presence signals are simulated, and the web interface is not directly connected to the Simulink model.
-
-Future developments may include:
-
-- Integration with physical presence sensors.
-- Student authentication and real-time reservations.
-- Synchronization between the web application and the control system.
-- Predictive analysis of study space occupancy.
-
-## Academic Context
-
-**University of Salerno — Italy**
-
-MSc in Data Science & Artificial Intelligence
-
-Course: Smart Cities and Smart Grids
-
-Academic Year: 2026/2027
-
----
-
-*An academic project exploring intelligent university space management through finite state machines, simulation, and automated control.*
-
-
+> Block and variable names in the model are in Italian.

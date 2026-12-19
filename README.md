@@ -9,7 +9,7 @@ Academic projects from my **MSc in Data Science & Artificial Intelligence** at t
 | Artificial Intelligence and Machine Learning | [Carcinoma Classification](ai-machine-learning/) | Three-class classification of histopathological images with only 62 labelled samples; ResNet18 from scratch and comparison of 7 pooling functions; Grad-CAM | PyTorch, Albumentations |
 | Optimization Techniques for Data Science and Cybersecurity | [Numerical Optimization](optimization-techniques/project-1-numerical-optimization/) | Gradient descent, Newton, BFGS, LASSO with ISTA/FISTA, regularized logistic regression | NumPy |
 | Optimization Techniques for Data Science and Cybersecurity | [Optimization for Machine Learning](optimization-techniques/project-2-optimization-for-ml/) | Neural network with backpropagation and SGD, Momentum, Nesterov, RMSProp, Adam; logistic regression vs. SVM vs. neural network for network traffic classification | NumPy |
-| Smart Cities and Smart Grids | [Smart Library](smart-cities-smart-grids/) | Intelligent management of university study spaces: 10 seats controlled by finite state machines with automatic check-in, absence and expiry rules; interactive web prototype | MATLAB, Simulink, Stateflow, HTML/JS |
+| Smart Cities and Smart Grids | [Smart Library](smart-cities-smart-grids/) | Automated book-return station: hierarchical finite state machine for acceptance and anomaly classification, late-return penalties and motor energy monitoring across 6 simulated scenarios | MATLAB, Simulink, Stateflow |
 
 ## Coming soon
 
@@ -39,7 +39,6 @@ Python · PyTorch · NumPy · MATLAB / Simulink / Stateflow · SQL · Apache Spa
 │   └── project-2-optimization-for-ml/
 ├── smart-cities-smart-grids/
 │   ├── README.md
-│   ├── prototype.html
 │   ├── simulink/
 │   └── images/
 └── README.md
