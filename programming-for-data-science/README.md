@@ -120,11 +120,11 @@ Add the servers to `claude_desktop_config.json` (STDIO transport), adapting the 
   "mcpServers": {
     "clinical_server": {
       "command": "python",
-      "args": ["C:\\path\\to\\programming-chronic-disease-analysis\\mcp\\clinical_server.py"]
+      "args": ["C:\\path\\to\\programming-for-data-science\\mcp\\clinical_server.py"]
     },
     "epidemiological_server": {
       "command": "python",
-      "args": ["C:\\path\\to\\programming-chronic-disease-analysis\\mcp\\epidemiological_server.py"]
+      "args": ["C:\\path\\to\\programming-for-data-science\\mcp\\epidemiological_server.py"]
     }
   }
 }

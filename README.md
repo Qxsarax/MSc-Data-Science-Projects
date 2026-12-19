@@ -6,11 +6,11 @@ Academic projects from my **MSc in Data Science & Artificial Intelligence** at t
 
 | Course | Project | What it covers | Tech |
 |---|---|---|---|
-| Data Analysis | [Boston Housing Analysis](data-analysis-boston-housing/) | EDA with outlier capping, PCA, K-Means clustering of neighbourhoods and multiple linear regression with robust standard errors to explain house prices | R |
+| Data Analysis and Statistical Modelling | [Boston Housing Analysis](data-analysis-and-statistical-modelling/) | EDA with outlier capping, PCA, K-Means clustering of neighbourhoods and multiple linear regression with robust standard errors to explain house prices | R |
 | Artificial Intelligence and Machine Learning | [Carcinoma Classification](ai-machine-learning/) | Three-class classification of histopathological images with only 62 labelled samples; ResNet18 from scratch and comparison of 7 pooling functions; Grad-CAM | PyTorch, Albumentations |
 | Optimization Techniques for Data Science and Cybersecurity | [Numerical Optimization](optimization-techniques/project-1-numerical-optimization/) | Gradient descent, Newton, BFGS, LASSO with ISTA/FISTA, regularized logistic regression | NumPy |
 | Optimization Techniques for Data Science and Cybersecurity | [Optimization for Machine Learning](optimization-techniques/project-2-optimization-for-ml/) | Neural network with backpropagation and SGD, Momentum, Nesterov, RMSProp, Adam; logistic regression vs. SVM vs. neural network for network traffic classification | NumPy |
-| Programming for Data Science | [Chronic Disease Analysis](programming-chronic-disease-analysis/) | Modular data pipeline on UCI, WHO and OWID data stored in DuckDB; heart-disease classifier (88.9% accuracy); two MCP servers that let Claude answer clinical and epidemiological questions in natural language | Python, DuckDB, scikit-learn, FastMCP |
+| Programming for Data Science | [Chronic Disease Analysis](programming-for-data-science/) | Modular data pipeline on UCI, WHO and OWID data stored in DuckDB; heart-disease classifier (88.9% accuracy); two MCP servers that let Claude answer clinical and epidemiological questions in natural language | Python, DuckDB, scikit-learn, FastMCP |
 | Smart Cities and Smart Grids | [Smart Library](smart-cities-smart-grids/) | Automated book-return station: hierarchical finite state machine for acceptance and anomaly classification, late-return penalties and motor energy monitoring across 6 simulated scenarios | MATLAB, Simulink, Stateflow |
 
 ## Coming soon
@@ -29,7 +29,7 @@ Python · R · PyTorch · NumPy · scikit-learn · DuckDB · MCP (FastMCP) · MA
 ## Repository structure
 
 ```text
-├── data-analysis-boston-housing/
+├── data-analysis-and-statistical-modelling/
 │   ├── README.md
 │   ├── boston_housing_report.Rmd
 │   ├── report.pdf
@@ -43,7 +43,7 @@ Python · R · PyTorch · NumPy · scikit-learn · DuckDB · MCP (FastMCP) · MA
 │   ├── requirements.txt
 │   ├── project-1-numerical-optimization/
 │   └── project-2-optimization-for-ml/
-├── programming-chronic-disease-analysis/
+├── programming-for-data-science/
 │   ├── README.md
 │   ├── requirements.txt
 │   ├── pipeline/

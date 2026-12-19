@@ -2,7 +2,7 @@
 
 *Exploratory Data Analysis · PCA · K-Means Clustering · Multiple Linear Regression · R*
 
-Exam project for the **Data Analysis** course (MSc in Data Science & Artificial Intelligence, Università degli Studi di Salerno).
+Exam project for the **Data Analysis and Statistical Modelling** course (MSc in Data Science & Artificial Intelligence, Università degli Studi di Salerno).
 
 ## Goal
 
