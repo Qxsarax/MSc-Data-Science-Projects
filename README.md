@@ -10,6 +10,7 @@ Academic projects from my **MSc in Data Science & Artificial Intelligence** at t
 | Artificial Intelligence and Machine Learning | [Carcinoma Classification](ai-machine-learning/) | Three-class classification of histopathological images with only 62 labelled samples; ResNet18 from scratch and comparison of 7 pooling functions; Grad-CAM | PyTorch, Albumentations |
 | Optimization Techniques for Data Science and Cybersecurity | [Numerical Optimization](optimization-techniques/project-1-numerical-optimization/) | Gradient descent, Newton, BFGS, LASSO with ISTA/FISTA, regularized logistic regression | NumPy |
 | Optimization Techniques for Data Science and Cybersecurity | [Optimization for Machine Learning](optimization-techniques/project-2-optimization-for-ml/) | Neural network with backpropagation and SGD, Momentum, Nesterov, RMSProp, Adam; logistic regression vs. SVM vs. neural network for network traffic classification | NumPy |
+| Programming for Data Science | [Chronic Disease Analysis](programming-chronic-disease-analysis/) | Modular data pipeline on UCI, WHO and OWID data stored in DuckDB; heart-disease classifier (88.9% accuracy); two MCP servers that let Claude answer clinical and epidemiological questions in natural language | Python, DuckDB, scikit-learn, FastMCP |
 | Smart Cities and Smart Grids | [Smart Library](smart-cities-smart-grids/) | Automated book-return station: hierarchical finite state machine for acceptance and anomaly classification, late-return penalties and motor energy monitoring across 6 simulated scenarios | MATLAB, Simulink, Stateflow |
 
 ## Coming soon
@@ -19,12 +20,11 @@ Projects from the other courses of the programme will be added as they are compl
 - Information Systems for Big Data
 - Massive Data Mining
 - Information Systems for Intelligence Analysis
-- Programming for Data Science
 - Generative AI and Applications
 
 ## Tech stack
 
-Python · R · PyTorch · NumPy · MATLAB / Simulink / Stateflow · SQL · Apache Spark · Docker · Neo4j
+Python · R · PyTorch · NumPy · scikit-learn · DuckDB · MCP (FastMCP) · MATLAB / Simulink / Stateflow · SQL · Apache Spark · Docker · Neo4j
 
 ## Repository structure
 
@@ -43,6 +43,12 @@ Python · R · PyTorch · NumPy · MATLAB / Simulink / Stateflow · SQL · Apach
 │   ├── requirements.txt
 │   ├── project-1-numerical-optimization/
 │   └── project-2-optimization-for-ml/
+├── programming-chronic-disease-analysis/
+│   ├── README.md
+│   ├── requirements.txt
+│   ├── pipeline/
+│   ├── mcp/
+│   └── images/
 ├── smart-cities-smart-grids/
 │   ├── README.md
 │   ├── simulink/

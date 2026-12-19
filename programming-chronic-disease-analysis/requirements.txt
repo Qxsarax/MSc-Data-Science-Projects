@@ -1,0 +1,7 @@
+requests
+pandas
+duckdb
+matplotlib
+seaborn
+scikit-learn
+fastmcp
